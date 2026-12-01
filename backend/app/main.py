@@ -8,6 +8,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.dispatch_feature import BacklogQuery, query_backlog
 from app.dispatch_feature import router as feature_router
 from app.intake import router as intake_router
 from app.config import settings
@@ -28,6 +29,17 @@ app.add_middleware(
 def health() -> dict[str, object]:
     """健康检查：确认服务已经监听、示例数据已经就绪。"""
     return {"ok": True, "app": settings.app_name, "modules": len(store.module_names())}
+
+
+@app.get("/api/cursor/backlog")
+def cursor_backlog(node: str, start: int, end: int,
+                   page: int = 1, size: int = 20) -> dict[str, object]:
+    """消费进度待补入口：按节点与连续编号区间找积压，不用最后序号当全部完成。
+
+    返回凭证（voucher）和游标边界，后续用 /api/dispatch/backlog/query/{voucher}
+    翻页、追溯，并把待补区间带进 /api/dispatch/replay/approvals 核准重放。
+    """
+    return query_backlog(BacklogQuery(node=node, start=start, end=end, page=page, size=size))
 
 
 @app.get("/api/overview")
